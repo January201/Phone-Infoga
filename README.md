@@ -70,6 +70,9 @@ Make sure the chosen directory is on your `$PATH`.
 - `curl`
 - `tar`
 - Either `jq` *or* `python3` (used to parse the GitHub release manifest)
+- Optional: [Ollama](https://ollama.com) + `ollama pull hermes3`, needed only
+  for the `ai` subcommand (see [AI-assisted help](#ai-assisted-help)).
+  `python3` is additionally required for `ai gui`.
 
 The script does **not** install Python, pip, or any v1-era dependencies — the
 upstream binary is self-contained.
@@ -86,6 +89,64 @@ phoneinfoga serve   # web UI on :5000
 
 See the [upstream documentation](https://sundowndev.github.io/phoneinfoga/)
 for the full command reference.
+
+## AI-assisted help
+
+Ask the installer questions about installing or using PhoneInfoga, answered
+by a **local** AI model — nothing leaves your machine except requests to
+`localhost` (or a host you point it at). It works in three ways:
+
+- **Dynamic context retrieval** — before answering, the assistant keyword-scores
+  sections of this README against your question and pulls in only what's
+  relevant, plus live facts about your machine (OS, arch, which tools are
+  installed, where the binary would be installed).
+- **Chain-of-verification** — the model's first answer comes with a short list
+  of concrete claims it relied on (e.g. "jq is available"). The script actually
+  checks each claim on your machine, then asks the model to produce a
+  corrected, confirmed final answer based on the real results.
+- **Automatic failure diagnosis** — if the install itself fails, the assistant
+  (only if a local Ollama server is already running) automatically explains
+  the failure and suggests a fix. Disable with `PHONEINFOGA_AI_AUTODIAG=0`.
+
+### Prerequisites
+
+- [Ollama](https://ollama.com) installed and running (`ollama serve`)
+- The model pulled: `ollama pull hermes3`
+- The web GUI additionally needs `python3` (standard library only, no extra
+  packages)
+
+### Usage
+
+```bash
+phoneinfoga.sh ai "why am I getting permission denied?"
+phoneinfoga.sh ai                 # interactive REPL
+phoneinfoga.sh ai gui             # open the AI assistant web GUI
+phoneinfoga.sh ai gui 9000        # use a specific port (default 8765)
+```
+
+### Options
+
+| Variable                   | Purpose                                                   |
+|-----------------------------|-----------------------------------------------------------|
+| `PHONEINFOGA_AI_HOST`       | Ollama server URL. Default: `http://localhost:11434`.     |
+| `PHONEINFOGA_AI_MODEL`      | Ollama model tag. Default: `hermes3`.                     |
+| `PHONEINFOGA_AI_TIMEOUT`    | Seconds allowed per model call. Default: `120`.           |
+| `PHONEINFOGA_AI_AUTODIAG`   | Set to `0` to disable automatic failure diagnosis.        |
+
+### Limitations
+
+- Never executes any command the model suggests — verification only checks a
+  fixed set of simple local facts (tool availability, file/dir existence,
+  writability, `$PATH` membership).
+- The REPL needs a real terminal; pass your question as an argument instead
+  when scripting or piping the installer (`bash <(curl ...) ai "question"`
+  works; `curl ... | bash -s -- ai` for the REPL does not, since piping
+  consumes stdin).
+- The web GUI binds to `127.0.0.1` only and has no authentication — anyone
+  with local shell access on your machine can reach it while it's running.
+- The web GUI needs to re-invoke the script from a file; if you started it
+  via `bash <(curl ...)`, save the script to disk first and run
+  `bash phoneinfoga.sh ai gui` from there instead.
 
 ## License
 
