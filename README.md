@@ -1,159 +1,95 @@
-# PhoneInfoga installer
+# Phone-Infoga & Unified Phone OSINT Platform
 
-A small installer script that downloads the latest [PhoneInfoga](https://github.com/sundowndev/phoneinfoga)
-release binary and drops it on your `$PATH`.
+MIT-licensed installer for [PhoneInfoga](https://github.com/sundowndev/phoneinfoga) **plus** a lightweight, zero-dependency Python automation platform (`phone_osint`) that merges Indonesia, India, and global phone OSINT tools into a single CLI, local AI analyst, and dark-theme Web UI.
 
-PhoneInfoga is an OSINT framework for scanning international phone numbers — it
-checks number validity, gathers carrier / country / line-type information, and
-helps pivot to public footprints (search engines, reputation reports, etc.).
+> **Real Data Only — Zero Mock Data:** Every configured engine executes real lookups (local binary, REST API, offline prefix database, or direct pivot link). Unconfigured engines cleanly report `EngineUnavailable` with setup hints.
 
-> This repo only ships the installer. The tool itself lives upstream at
-> [`sundowndev/phoneinfoga`](https://github.com/sundowndev/phoneinfoga).
-> The previous Python version (v1) is no longer maintained — this installer
-> fetches the current Go-based v2 release.
+---
 
-## Supported platforms
+## Quick Start (Linux / macOS)
 
-- Linux (x86_64, arm64, armv6, i386)
-- macOS (x86_64, arm64)
-- Termux on Android (arm64, armv6)
-
-## Install
-
+### 1. Install the upstream `phoneinfoga` binary (optional, recommended)
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/january201/phone-infoga/master/phoneinfoga.sh)
-```
-
-Or clone and run locally:
-
-```bash
-git clone https://github.com/january201/phone-infoga.git
-cd phone-infoga
 bash phoneinfoga.sh
 ```
 
-### Options
-
-| Variable                  | Purpose                                                  |
-|---------------------------|----------------------------------------------------------|
-| `PHONEINFOGA_VERSION`     | Pin a specific release tag (e.g. `v2.11.0`). Default: `latest`. |
-| `PHONEINFOGA_PREFIX`      | Install under `<prefix>/bin` instead of the default.     |
-| `PHONEINFOGA_COLOR`       | `auto` (default) · `rainbow` · `neon` · `mono`/`off`.    |
-| `PHONEINFOGA_NO_BANNER`   | Set to `1` to skip the ASCII banner.                     |
-| `NO_COLOR`                | Standard opt-out — disables all color output.            |
-| `GITHUB_TOKEN`            | Optional, used to avoid rate-limiting on the GitHub API. |
-
-The installer auto-detects terminal capability: truecolor terminals get the
-rainbow gradient banner with cycling log accents and an animated spinner;
-256-color terminals fall back to a neon palette; non-TTYs and `NO_COLOR`
-environments get plain text.
-
-Examples:
-
+### 2. Run the unified Phone OSINT CLI (Python 3.10+ stdlib, zero pip install needed)
 ```bash
-PHONEINFOGA_VERSION=v2.11.0 bash phoneinfoga.sh
-PHONEINFOGA_PREFIX="$HOME/.local" bash phoneinfoga.sh
+# Check which of the 13 engines are ready
+python3 -m phone_osint.interfaces.cli.main engines
+
+# Scan an Indonesian or Indian number with AI briefing
+python3 -m phone_osint.interfaces.cli.main scan 081234567890 --region ID --ai
+python3 -m phone_osint.interfaces.cli.main scan +919810123456 --format json --ai
+
+# Batch scan a file of numbers into CSV
+python3 -m phone_osint.interfaces.cli.main batch numbers.txt --region ID --format csv
+
+# Launch the dark-theme local Web UI on http://127.0.0.1:8770
+python3 -m phone_osint.interfaces.cli.main web
 ```
 
-## Default install location
-
-| Environment              | Path                  |
-|--------------------------|-----------------------|
-| Termux                   | `$PREFIX/bin`         |
-| Linux/macOS (root)       | `/usr/local/bin`      |
-| Linux/macOS (non-root)   | `$HOME/.local/bin`    |
-
-Make sure the chosen directory is on your `$PATH`.
-
-## Requirements
-
-- `curl`
-- `tar`
-- Either `jq` *or* `python3` (used to parse the GitHub release manifest)
-- Optional: [Ollama](https://ollama.com) + `ollama pull hermes3`, needed only
-  for the `ai` subcommand (see [AI-assisted help](#ai-assisted-help)).
-  `python3` is additionally required for `ai gui`.
-
-The script does **not** install Python, pip, or any v1-era dependencies — the
-upstream binary is self-contained.
-
-## Usage
-
-After installation:
-
+Or install editable (`pip install -e .`) to get the `phone-osint` command directly:
 ```bash
-phoneinfoga version
-phoneinfoga scan -n "+33 1 23 45 67 89"
-phoneinfoga serve   # web UI on :5000
+phone-osint engines
+phone-osint scan +6281234567890 --ai
+phone-osint web
 ```
 
-See the [upstream documentation](https://sundowndev.github.io/phoneinfoga/)
-for the full command reference.
+---
 
-## AI-assisted help
+## Integrated Tools & Normal Outputs
 
-Ask the installer questions about installing or using PhoneInfoga, answered
-by a **local** AI model — nothing leaves your machine except requests to
-`localhost` (or a host you point it at). It works in three ways:
+| Engine | Region | Mode | Normal Output Fields |
+|---|---|---|---|
+| `phoneinfoga` | Global | Local CLI | Valid, country code, local/international format, carrier, footprint scanners |
+| `mcc_mnc` | `ID`, `IN` | Offline DB | Country, original carrier allocation, `MCC`, `MNC`, mobile line type |
+| `hyanc_osint` | `ID`, Global | Offline Pivots | Direct WhatsApp (`wa.me`), SMS URI, Truecaller web search, Google dork links |
+| `ghostintel` | `ID`, Global | Local CLI | Raw stdout from local `GhostIntel` Python recon |
+| `truecaller` | `IN`, `ID`, Global | Token API / Pivot | Caller name, carrier, spam score / spam type (or direct web search link) |
+| `india_dnd` | `IN` | Optional API / Pivot | TRAI DND/NCPR registration boolean (`is_dnd`) or official TRAI NCPR link |
+| `numverify` | Global | REST API (250/mo free) | `valid`, `country_code`, `country_name`, `location`, `carrier`, `line_type` |
+| `twilio_lookup` | Global | REST API (free trial) | `valid`, `country_code`, `carrier_name`, `line_type`, `mcc`, `mnc`, VoIP detection |
+| `abstractapi` | Global | REST API | `valid`, `country`, `location`, `carrier`, `type` |
+| `ipqs` | Global | REST API (free tier) | `valid`, `fraud_score` (0–100), `VOIP`, `spammer`, `recent_abuse`, `prepaid`, `do_not_call`, `active`, `name` |
+| `opencnam` | `US`, `CA`, Global | REST API (free tier) | Registered Caller ID (`name`) |
+| `hlr_lookup` | Global | REST API (SS7/HLR) | `is_valid_msisdn`, live `connectivity_status` (`CONNECTED`/`ABSENT_SUBSCRIBER`), `current_network_name` (MNP-aware), `mcc`, `mnc` |
+| `spiderfoot_hx` | Global | REST API | Queued SpiderFoot HX scan ID + scan link |
 
-- **Dynamic context retrieval** — before answering, the assistant keyword-scores
-  sections of this README against your question and pulls in only what's
-  relevant, plus live facts about your machine (OS, arch, which tools are
-  installed, where the binary would be installed).
-- **Chain-of-verification** — the model's first answer comes with a short list
-  of concrete claims it relied on (e.g. "jq is available"). The script actually
-  checks each claim on your machine, then asks the model to produce a
-  corrected, confirmed final answer based on the real results.
-- **Automatic failure diagnosis** — if the install itself fails, the assistant
-  (only if a local Ollama server is already running) automatically explains
-  the failure and suggests a fix. Disable with `PHONEINFOGA_AI_AUTODIAG=0`.
+---
 
-### Prerequisites
+## Configuration
 
-- [Ollama](https://ollama.com) installed and running (`ollama serve`)
-- The model pulled: `ollama pull hermes3`
-- The web GUI additionally needs `python3` (standard library only, no extra
-  packages)
-
-### Usage
+Copy `.env.example` to `.env` and fill in only the keys you have registered for:
 
 ```bash
-phoneinfoga.sh ai "why am I getting permission denied?"
-phoneinfoga.sh ai                 # interactive REPL
-phoneinfoga.sh ai gui             # open the AI assistant web GUI
-phoneinfoga.sh ai gui 9000        # use a specific port (default 8765)
+cp .env.example .env
 ```
 
-### Options
+All sensitive lookups stay local:
+- **SQLite TTL Cache:** `.phone_osint_cache.sqlite3` prevents burning free-tier API quotas on repeat scans.
+- **Provenance Audit Log:** `.phone_osint_audit.jsonl` records which engine produced which field, with target phone numbers SHA-256 hashed by default.
+- **Local AI Analyst:** Uses local [Ollama](https://ollama.com) (`PHONE_OSINT_AI_MODEL=hermes3`) when running, and cleanly falls back to deterministic rule-based synthesis if offline.
 
-| Variable                   | Purpose                                                   |
-|-----------------------------|-----------------------------------------------------------|
-| `PHONEINFOGA_AI_HOST`       | Ollama server URL. Default: `http://localhost:11434`.     |
-| `PHONEINFOGA_AI_MODEL`      | Ollama model tag. Default: `hermes3`.                     |
-| `PHONEINFOGA_AI_TIMEOUT`    | Seconds allowed per model call. Default: `120`.           |
-| `PHONEINFOGA_AI_AUTODIAG`   | Set to `0` to disable automatic failure diagnosis.        |
+---
 
-### Limitations
+## Testing
 
-- Never executes any command the model suggests — verification only checks a
-  fixed set of simple local facts (tool availability, file/dir existence,
-  writability, `$PATH` membership).
-- The REPL needs a real terminal; pass your question as an argument instead
-  when scripting or piping the installer (`bash <(curl ...) ai "question"`
-  works; `curl ... | bash -s -- ai` for the REPL does not, since piping
-  consumes stdin).
-- The web GUI binds to `127.0.0.1` only and has no authentication — anyone
-  with local shell access on your machine can reach it while it's running.
-- The web GUI needs to re-invoke the script from a file; if you started it
-  via `bash <(curl ...)`, save the script to disk first and run
-  `bash phoneinfoga.sh ai gui` from there instead.
+```bash
+pytest -v tests/unit
+```
 
-## License
+---
 
-The installer in this repository is provided as-is. PhoneInfoga itself is
-licensed by its upstream authors — see the upstream repository for details.
+## Installer Script (`phoneinfoga.sh`)
 
-## Disclaimer
+Original installer features remain intact:
+- Cross-platform release downloader (Linux/macOS/Termux)
+- Terminal color UX (`PHONEINFOGA_COLOR`)
+- Local Ollama AI troubleshooting assistant (`bash phoneinfoga.sh ai` / `ai gui`)
 
-This tool is intended for authorized OSINT, security research, and educational
-use. The maintainers are not responsible for misuse.
+---
+
+## License & Ethical Use
+
+Licensed under the [MIT License](LICENSE). Intended strictly for authorized OSINT, fraud prevention, defensive security research, and educational use.
